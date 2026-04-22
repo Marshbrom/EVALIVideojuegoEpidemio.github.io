@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EVALI: Oxygen Hunt - Final Neon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; touch-action: none; }
+        body { 
+            margin: 0; background: #080808; color: white; 
+            font-family: 'Arial', sans-serif; 
+            display: flex; flex-direction: row; height: 100vh; overflow: hidden; 
+        }
+        
+        #sidebar { 
+            width: 270px; background: rgba(15, 15, 15, 0.98); border-right: 2px solid #333; 
+            padding: 12px; display: flex; flex-direction: column; gap: 10px;
+            font-size: 10px; flex-shrink: 0; overflow-y: auto; 
+            touch-action: pan-y; -webkit-overflow-scrolling: touch;
+        }
+        #sidebar::-webkit-scrollbar { width: 5px; }
+        #sidebar::-webkit-scrollbar-thumb { background: #ff0055; border-radius: 10px; box-shadow: 0 0 8px #ff0055; }
+
+        .symbol-item { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #222; }
+        .icon { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; border-radius: 6px; }
+        .desc { line-height: 1.3; }
+        .desc b { display: block; font-family: 'Press Start 2P'; font-size: 7px; margin-bottom: 4px; }
+
+        #main-game { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; background: #000; }
+        #game-container { position: relative; width: 350px; height: 500px; }
+        canvas { background: #000; width: 100%; height: 100%; border: 3px solid #444; display: block; border-radius: 8px; }
+        
+        .stats { position: absolute; top: 12px; left: 12px; font-family: 'Press Start 2P'; font-size: 9px; color: #0f0; text-shadow: 0 0 8px #0f0; z-index: 5;}
+
+        .controls { width: 100%; height: 85px; display: flex; justify-content: center; align-items: center; gap: 40px; background: #0a0a0a; border-top: 2px solid #222; }
+        .btn { width: 65px; height: 65px; background: #1a1a1a; border: 2px solid #444; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: white; }
+
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 10; padding: 25px; }
+        #startBtn { font-family: 'Press Start 2P'; padding: 18px 30px; background: #00ccff; border: none; cursor: pointer; border-radius: 6px; color: black; font-weight: bold; margin-top: 15px;}
+
+        /* Estilo para el dato médico de muerte */
+        #evali-fact {
+            color: #ff0055;
+            font-size: 13px;
+            margin-bottom: 20px;
+            line-height: 1.4;
+            max-width: 280px;
+            background: rgba(255, 0, 85, 0.1);
+            padding: 10px;
+            border: 1px dashed #ff0055;
+            border-radius: 4px;
+        }
+
+        @media (max-width: 700px) {
+            body { flex-direction: column; }
+            #sidebar { width: 100%; height: 25vh; border-right: none; border-bottom: 2px solid #ff0055; }
+            #main-game { height: 75vh; }
+            #game-container { width: 95vw; height: 52vh; }
+            .controls { height: 12vh; min-height: 75px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h3 style="font-family: 'Press Start 2P'; font-size: 9px; color: #ff0055; margin: 0 0 12px 0; text-align: center;">SIMBOLOGÍA MÉDICA</h3>
+        
+        <div class="symbol-item">
+            <div class="icon" style="background: #ffaaaa; color: black; box-shadow: 0 0 10px #ffaaaa;">☺</div>
+            <div class="desc"><b style="color: #ffaaaa;">ALVÉOLO</b> Eres tú. Sube para evitar la asfixia química.</div>
+        </div>
+
+        <div class="symbol-item">
+            <div class="icon" style="background: #ff8888; box-shadow: 0 0 10px #ff8888;"></div>
+            <div class="desc"><b style="color: #ff8888;">TEJIDO</b> Zonas seguras para rebotar y ascender.</div>
+        </div>
+
+        <div class="symbol-item">
+            <div class="icon" style="background: #00ffff; color: black; box-shadow: 0 0 10px #00ffff;">O2</div>
+            <div class="desc"><b style="color: #00ffff;">O2 (OXÍGENO)</b> Limpia toxinas y otorga un súper impulso.</div>
+        </div>
+
+        <div class="symbol-item">
+            <div class="icon" style="background: rgba(0, 255, 100, 0.4); border: 2px solid #0f0; box-shadow: 0 0 10px #0f0;">☁</div>
+            <div class="desc"><b style="color: #55ff55;">NUBE TÓXICA</b> Aerosol inflamatorio que reduce tu velocidad.</div>
+        </div>
+
+        <div class="symbol-item">
+            <div class="icon" style="background: #1a1a1a; border: 2px solid #ff0055; color: #ff0055; box-shadow: 0 0 10px #ff0055;">💨</div>
+            <div class="desc"><b style="color: #ff0055;">VAPE</b> Dispositivo letal. El contacto causa fallo pulmonar.</div>
+        </div>
+
+        <div class="symbol-item">
+            <div class="icon" style="background: #ffaa00; box-shadow: 0 0 15px #ffaa00;"></div>
+            <div class="desc"><b style="color: #ffcc00;">ACETATO VIT. E</b> Aceite pegajoso que inunda los pulmones.</div>
+        </div>
+    </div>
+
+    <div id="main-game">
+        <div id="game-container">
+            <canvas id="gameCanvas" width="400" height="600"></canvas>
+            <div class="stats">ALTURA: <span id="score">0</span>m</div>
+            <div id="overlay">
+                <div id="msg-title" style="font-family: 'Press Start 2P'; color: #ff0055; font-size: 18px; margin-bottom: 15px;">EVALI SURVIVOR</div>
+                <div id="evali-fact"></div>
+                <div id="msg-body" style="font-size: 11px; margin-bottom: 20px; color: #aaa;">Usa las flechas o botones táctiles para sobrevivir.</div>
+                <button id="startBtn" onclick="startGame()">INICIAR</button>
+            </div>
+        </div>
+        <div class="controls">
+            <div class="btn" id="btnLeft">◀</div>
+            <div class="btn" id="btnRight">▶</div>
+        </div>
+    </div>
+
+<script>
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+// Colección de 30 mensajes sobre EVALI y riesgos del vapeo
+const tips = [
+    "DATO EVALI: El Acetato de Vitamina E se vuelve pegajoso como brea en tus pulmones.",
+    "RIESGO: El vapor contiene metales pesados como plomo, níquel y estaño.",
+    "SÍNTOMA: El vapeo causa inflamación pulmonar aguda difícil de diagnosticar.",
+    "REALIDAD: EVALI significa 'Lesión Pulmonar Asociada al Uso de Productos de Vapeo'.",
+    "QUÍMICOS: El formaldehído, un cancerígeno, se forma al calentar el líquido del vape.",
+    "ADICCIÓN: La nicotina en vapes puede ser más adictiva que en cigarrillos comunes.",
+    "CORAZÓN: El vapeo aumenta el riesgo de infartos y presión arterial alta.",
+    "CEREBRO: La nicotina afecta el desarrollo cerebral en jóvenes hasta los 25 años.",
+    "PULMONES: El 'pulmón de palomitas de maíz' es causado por el químico diacetilo.",
+    "AEROSOL: No es agua; es un aerosol de partículas ultrafinas químicas.",
+    "CÉLULAS: El vapeo daña las células madre que reparan tus órganos vitales.",
+    "SANGRE: Los químicos del vapeo endurecen las arterias casi de inmediato.",
+    "BOCA: El uso de vapes causa enfermedades de las encías y pérdida de dientes.",
+    "TIEMPO: Los efectos de EVALI pueden aparecer semanas después del primer uso.",
+    "ENGAÑO: Muchos vapes 'sin nicotina' realmente contienen nicotina.",
+    "ADN: El aerosol del vapeo puede causar mutaciones en tu código genético.",
+    "DEFENSAS: El vapeo paraliza los cilios, impidiendo que tus pulmones se limpien.",
+    "INFANCIA: El diseño de colores y sabores busca atraer a menores de edad.",
+    "GOLPE: Una sola cápsula de vape puede equivaler a 20 cigarrillos.",
+    "ASMA: El vapeo empeora drásticamente las condiciones respiratorias previas.",
+    "EMERGENCIA: En 2019, miles de jóvenes fueron hospitalizados por EVALI.",
+    "VENENO: El propilenglicol puede causar irritación severa en las vías aéreas.",
+    "TÓXICO: La acroleína en el vapor se usa comúnmente como herbicida.",
+    "CICATRICES: El daño por EVALI puede dejar cicatrices permanentes en los pulmones.",
+    "RIESGO: Compartir vapes aumenta la transmisión de virus y bacterias.",
+    "BATERÍA: Las explosiones de dispositivos de vapeo han causado desfiguraciones.",
+    "ALERGIA: Muchos saborizantes causan reacciones alérgicas internas graves.",
+    "FUTURO: Los efectos a largo plazo del vapeo aún se están descubriendo.",
+    "FALSO: No es una alternativa segura, es un riesgo diferente y peligroso.",
+    "SALUD: Tus pulmones están diseñados solo para respirar aire limpio."
+];
+
+function playSound(freq, type, duration, vol) {
+    try {
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+    } catch(e) {}
+}
+
+const sounds = {
+    jump: () => playSound(400, 'square', 0.1, 0.08),
+    boost: () => { playSound(500, 'sine', 0.2, 0.12); setTimeout(()=>playSound(800,'sine',0.2,0.12),60); },
+    death: () => playSound(150, 'sawtooth', 0.5, 0.15),
+    cough: () => playSound(100, 'sawtooth', 0.12, 0.06)
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let score = 0, gameRunning = false, cameraY = 0, vitaminELevel = 750, rotation = 0;
+let platforms = [], items = [], hazards = [], bgParticles = [];
+const player = { x: 180, y: 500, w: 30, h: 30, vx: 0, vy: 0, jumpStr: -14, color: '#ffaaaa', boost: 0, isSlowed: 0 };
+const inputs = { left: false, right: false };
+
+const vapeColors = [
+    { main: '#ff0055', glow: 'rgba(255, 0, 85, 0.6)', LED: '#fff' },
+    { main: '#00ffcc', glow: 'rgba(0, 255, 204, 0.6)', LED: '#0f0' },
+    { main: '#9900ff', glow: 'rgba(153, 0, 255, 0.6)', LED: '#0ff' }
+];
+
+function setupControls() {
+    window.addEventListener('keydown', (e) => {
+        if(e.key === 'ArrowLeft' || e.key === 'a') inputs.left = true;
+        if(e.key === 'ArrowRight' || e.key === 'd') inputs.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        if(e.key === 'ArrowLeft' || e.key === 'a') inputs.left = false;
+        if(e.key === 'ArrowRight' || e.key === 'd') inputs.right = false;
+    });
+
+    const bLeft = document.getElementById('btnLeft'), bRight = document.getElementById('btnRight');
+    const tS = (s) => (e) => { e.preventDefault(); inputs[s] = true; };
+    const tE = (s) => (e) => { e.preventDefault(); inputs[s] = false; };
+    bLeft.addEventListener('pointerdown', tS('left')); bLeft.addEventListener('pointerup', tE('left'));
+    bRight.addEventListener('pointerdown', tS('right')); bRight.addEventListener('pointerup', tE('right'));
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (!gameRunning) return; e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const targetX = ((e.touches[0].clientX - rect.left) * (400 / rect.width)) - 15;
+        player.x += (targetX - player.x) * (player.isSlowed > 0 ? 0.08 : 0.25);
+    }, { passive: false });
+}
+
+function spawn(y) {
+    platforms.push({ x: Math.random() * 330, y: y, w: 70, h: 12 });
+    if(Math.random() > 0.88) items.push({ x: Math.random() * 370, y: y-40 });
+    if(Math.random() > 0.75) {
+        let type = Math.random()>0.5?'vape':'cloud';
+        hazards.push({ x: Math.random()*300, y: y-60, type, vx: (Math.random()>0.5?1.5:-1.5) * (1 + score/3000), colorData: type === 'vape' ? vapeColors[Math.floor(Math.random()*vapeColors.length)] : null });
+    }
+}
+
+function initGame() {
+    score = 0; cameraY = 0; vitaminELevel = 750;
+    player.x = 180; player.y = 500; player.vx = player.vy = player.boost = player.isSlowed = 0;
+    platforms = [{x:0, y:580, w:400, h:20}]; items = []; hazards = []; bgParticles = [];
+    for(let i=0; i<20; i++) bgParticles.push({ x: Math.random()*400, y: Math.random()*600, r: 10 + Math.random()*15 });
+    for(let i=1; i<15; i++) spawn(600 - (i*85));
+}
+
+function drawVape(h) {
+    ctx.save(); ctx.translate(h.x+20, h.y+15); ctx.rotate(rotation);
+    ctx.shadowBlur = 15; ctx.shadowColor = h.colorData.glow;
+    ctx.fillStyle = '#1a1a1a'; ctx.strokeStyle = h.colorData.main; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, -18); ctx.lineTo(6, -18); ctx.lineTo(8, 15); ctx.lineTo(-8, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = h.colorData.glow; ctx.fillRect(-5, -8, 10, 12);
+    ctx.fillStyle = h.colorData.LED; ctx.beginPath(); ctx.arc(0, 10, 2, 0, 7); ctx.fill();
+    ctx.restore();
+}
+
+function drawCloud(h) {
+    ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = '#0f0';
+    ctx.fillStyle = 'rgba(0, 255, 100, 0.4)'; ctx.strokeStyle = '#0f0';
+    ctx.beginPath(); ctx.arc(h.x+15, h.y+15, 12, 0, 7); ctx.arc(h.x+25, h.y+10, 10, 0, 7); ctx.arc(h.x+35, h.y+15, 12, 0, 7);
+    ctx.fill(); ctx.stroke(); ctx.restore();
+}
+
+function update() {
+    if(!gameRunning) return;
+    rotation += 0.15;
+    let moveSpeed = player.isSlowed > 0 ? 2.5 : 7;
+    if(player.isSlowed > 0) player.isSlowed--;
+    if(inputs.left) player.vx = -moveSpeed; else if(inputs.right) player.vx = moveSpeed; else player.vx *= 0.8;
+    player.vy += 0.5;
+    if(player.boost > 0) { player.vy = -16; player.boost--; }
+    player.x += player.vx; player.y += player.vy;
+    if(player.x > 400) player.x = -30; if(player.x < -30) player.x = 400;
+    if(player.vy > 0) platforms.forEach(p => { if(player.x+25 > p.x && player.x < p.x+p.w && player.y+30 > p.y && player.y+30 < p.y+15) { player.vy = player.jumpStr; sounds.jump(); } });
+    for(let i=items.length-1; i>=0; i--) if(player.x < items[i].x+20 && player.x+30 > items[i].x && player.y < items[i].y+20 && player.y+30 > items[i].y) { player.boost = 45; items.splice(i,1); sounds.boost(); }
+    hazards.forEach(h => { h.x += h.vx; if(h.x>340 || h.x<0) h.vx*=-1; if(player.x < h.x + 35 && player.x + 25 > h.x && player.y < h.y + 25 && player.y + 25 > h.y) { if(h.type === 'vape') endGame(); else if(player.isSlowed === 0) { player.isSlowed = 60; sounds.cough(); } } });
+    if(player.y < cameraY + 250) cameraY = player.y - 250;
+    if(platforms[platforms.length-1].y > cameraY - 100) spawn(platforms[platforms.length-1].y - 85);
+    vitaminELevel -= (1.3 + (score/4000));
+    if(player.y > vitaminELevel) endGame();
+    score = Math.max(score, Math.floor(Math.abs(player.y - 500) / 10));
+    document.getElementById('score').innerText = score;
+}
+
+function draw() {
+    ctx.clearRect(0,0,400,600);
+    ctx.fillStyle = '#080808'; ctx.fillRect(0,0,400,600);
+    ctx.save(); ctx.translate(0, -cameraY * 0.3); ctx.strokeStyle = 'rgba(255, 100, 100, 0.15)';
+    bgParticles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke(); });
+    ctx.restore();
+    ctx.save(); ctx.translate(0,-cameraY);
+    ctx.fillStyle = '#ff8888'; ctx.shadowBlur = 10; ctx.shadowColor = '#ff8888';
+    platforms.forEach(p => { ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#ffaaaa'; ctx.fillRect(p.x, p.y, p.w, 4); ctx.fillStyle = '#ff8888'; });
+    items.forEach(it => { ctx.fillStyle='#00ffff'; ctx.shadowColor='#00ffff'; ctx.beginPath(); ctx.arc(it.x+10, it.y+10, 10, 0, 7); ctx.fill(); });
+    hazards.forEach(h => { if(h.type === 'cloud') drawCloud(h); else drawVape(h); });
+    
+    let c = player.boost > 0 ? '#00ffff' : (player.isSlowed > 0 ? '#666' : player.color);
+    ctx.shadowBlur = 15; ctx.shadowColor = c; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(player.x+15, player.y+15, 15, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'black'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(player.x+10, player.y+12, 2, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(player.x+20, player.y+12, 2, 0, 7); ctx.stroke();
+    ctx.beginPath(); if(player.isSlowed > 0) ctx.arc(player.x+15, player.y+22, 4, 0, Math.PI, true); else ctx.arc(player.x+15, player.y+18, 7, 0, Math.PI); ctx.stroke();
+    
+    ctx.shadowBlur = 30; ctx.shadowColor = '#ffaa00'; ctx.fillStyle = 'rgba(255, 160, 0, 0.8)'; ctx.fillRect(0, vitaminELevel, 400, 1000);
+    ctx.restore();
+}
+
+function startGame() { 
+    if(audioCtx.state === 'suspended') audioCtx.resume(); 
+    document.getElementById('overlay').style.display='none'; 
+    initGame(); 
+    gameRunning=true; 
+    loop(); 
+}
+
+function endGame() { 
+    gameRunning = false; 
+    sounds.death(); 
+    document.getElementById('overlay').style.display='flex'; 
+    document.getElementById('msg-title').innerText = "¡GAME OVER!";
+    
+    // Seleccionar dato aleatorio de la lista de 30
+    const randomTip = tips[Math.floor(Math.random()*tips.length)];
+    document.getElementById('evali-fact').innerText = randomTip;
+    
+    document.getElementById('startBtn').innerText = "REINTENTAR";
+}
+
+function loop() { if(!gameRunning) return; update(); draw(); requestAnimationFrame(loop); }
+setupControls();
+initGame();
+draw();
+</script>
+</body>
+</html>
